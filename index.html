@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IMPULSO ClickUp Assessment</title>
+    <style>
+        :root { --primary: #7b61ff; --bg: #f4f5f7; --text: #1a1a1a; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; color: var(--text); padding: 20px; box-sizing: border-box;}
+        #app-card { background: white; width: 100%; max-width: 600px; padding: 40px; border-radius: 16px; box-shadow: 0 4px 25px rgba(0,0,0,0.05); text-align: center; }
+        
+        /* Persistent Logo */
+        .logo-container { width: 100%; display: flex; justify-content: center; margin-bottom: 30px; }
+        .company-logo { max-width: 200px; height: auto; }
+
+        .hidden { display: none; }
+        input, select { width: 100%; padding: 14px; margin: 10px 0 20px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        button { background: var(--primary); color: white; border: none; padding: 16px; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold; font-size: 16px; transition: 0.2s; }
+        button:hover { opacity: 0.9; }
+        
+        label { display: block; padding: 14px; border: 1px solid #eee; margin-bottom: 12px; border-radius: 8px; cursor: pointer; transition: 0.2s; text-align: left; line-height: 1.4; }
+        label:hover { background: #f4f2ff; border-color: var(--primary); }
+        input[type="radio"] { margin-right: 12px; transform: scale(1.2); accent-color: var(--primary); }
+        .progress { font-size: 14px; color: #666; margin-bottom: 15px; text-align: left; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;}
+        h3 { text-align: left; line-height: 1.5; margin-top: 0; font-size: 18px;}
+    </style>
+</head>
+<body>
+
+<div id="app-card">
+    <div class="logo-container">
+        <img src="YOUR_LOGO_URL_HERE" id="display-logo" class="company-logo" alt="Corporate Logo" onerror="this.src='https://via.placeholder.com/200x60?text=YOUR+LOGO+HERE'">
+    </div>
+
+    <div id="login-screen">
+        <h2 id="ui-title">Certification Login</h2>
+        <input type="text" id="user-name" placeholder="Full Name">
+        <input type="email" id="user-email" placeholder="Email">
+        <select id="user-lang" onchange="updateUILanguage()">
+            <option value="pt">Português</option>
+            <option value="es">Español</option>
+            <option value="en">English</option>
+        </select>
+        <button id="ui-btn-start" onclick="checkAccess()">Start Assessment</button>
+        <p id="error-msg" style="color:#e53935; font-size:14px; margin-top:15px; font-weight: 500;"></p>
+    </div>
+
+    <div id="quiz-screen" class="hidden">
+        <div class="progress"><span id="ui-step-text">Question</span> <span id="current-idx">1</span> / 30</div>
+        <div id="question-container">
+            <h3 id="question-text"></h3>
+            <div id="options-list"></div>
+        </div>
+        <button id="ui-btn-next" onclick="handleNext()">Next</button>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h2 id="ui-status-text"></h2>
+        <p id="ui-score-label"></p>
+        <div style="font-size: 56px; color: var(--primary); font-weight: bold; margin: 20px 0;" id="score-display"></div>
+        <p id="final-msg" style="color: #666; font-size: 14px;"></p>
+    </div>
+</div>
+
+<script>
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxmEkukm9g1DP-JYsQK4kOg1G-4-aAtpSd8_pgx5VQ02diK5ZQQ9A_UI7JRh4XL2Udung/exec';
+
+    const uiTranslations = {
+        en: { title: "Technical Certification", name: "Full Name", start: "Start Assessment", step: "Question", next: "Next", scoreLabel: "Your final score:", pass: "Passed", fail: "Review Required", error: "Access Denied: Email already used.", loading: "Validating access..." },
+        es: { title: "Certificación Técnica", name: "Nombre Completo", start: "Iniciar Evaluación", step: "Pregunta", next: "Siguiente", scoreLabel: "Tu puntuación final:", pass: "¡Aprobado!", fail: "Revisión Necesaria", error: "Acceso denegado: El correo ya fue usado.", loading: "Validando acceso..." },
+        pt: { title: "Certificação Técnica", name: "Nome Completo", start: "Iniciar Avaliação", step: "Questão", next: "Próxima", scoreLabel: "Sua pontuação final:", pass: "Aprovado!", fail: "Necessário Revisão", error: "Acesso negado: E-mail já utilizado.", loading: "Validando acesso..." }
+    };
+
+    let currentStep = 0, score = 0, selectedLang = 'pt', uName = '', uEmail = '';
+
+    const questions = [
+        {
+            q: { pt: "1. Qual é o objetivo principal da estratégia IMPULSO ClickUp na América Latina?", es: "1. ¿Cuál es el objetivo principal de la estrategia IMPULSO ClickUp en América Latina?", en: "1. What is the primary goal of the IMPULSO ClickUp strategy in Latin America?" },
+            options: { pt: ["a) Fornecer suporte de demonstração ilimitado.", "b) Transitar de um modelo de suporte reativo para um modelo de Governança Técnica Regional.", "c) Substituir os parceiros por uma equipe interna.", "d) Reduzir o preço das licenças."], es: ["a) Proveer soporte de demostración ilimitado.", "b) Transitar de un modelo de soporte reactivo a un modelo de Gobernanza Técnica Regional.", "c) Reemplazar a los socios por un equipo interno.", "d) Reducir el precio de las licencias."], en: ["a) Provide unlimited demonstration support.", "b) Transition from a reactive support model to a Regional Technical Governance model.", "c) Replace partners with an internal team.", "d) Reduce license pricing."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "2. O que representa a analogia 'A Estrada e a Ferrari' no contexto regional?", es: "2. ¿Qué representa la analogía 'La Carretera y el Ferrari' en el contexto regional?", en: "2. What does the 'Road and the Ferrari' analogy represent in the regional context?" },
+            options: { pt: ["a) Vender tecnologia de alto custo.", "b) O software é rápido, mas a implementação é lenta.", "c) A necessidade de construir uma base estrutural antes de implementar inovações de IA.", "d) O custo elevado de manutenção de dados."], es: ["a) Vender tecnología de alto costo.", "b) El software es rápido, pero la implementación es lenta.", "c) La necesidad de construir una base estructural antes de implementar innovaciones de IA.", "d) El alto costo de mantenimiento de datos."], en: ["a) Selling high-cost technology.", "b) The software is fast, but implementation is slow.", "c) The need to build a structural foundation before implementing AI innovations.", "d) The high cost of data maintenance."] },
+            correct: "c"
+        },
+        {
+            q: { pt: "3. Qual é a métrica de sucesso para a engenharia de soluções (SE) interna segundo a estratégia?", es: "3. ¿Cuál es la métrica de éxito para la ingeniería de soluciones (SE) interna según la estrategia?", en: "3. What is the success metric for internal solutions engineering (SE) according to the strategy?" },
+            options: { pt: ["a) Realizar o maior número de demos diretas.", "b) Aumentar a dependência dos parceiros.", "c) Garantir a autonomia técnica dos parceiros e atuar como autoridade de validação.", "d) Desenvolver materiais de marketing."], es: ["a) Realizar el mayor número de demos directas.", "b) Aumentar la dependencia de los socios.", "c) Garantizar la autonomía técnica de los socios y actuar como autoridad de validación.", "d) Desarrollar materiales de marketing."], en: ["a) Perform the highest number of direct demos.", "b) Increase partner dependency.", "c) Ensure the technical autonomy of partners and act as a validation authority.", "d) Develop marketing materials."] },
+            correct: "c"
+        },
+        {
+            q: { pt: "4. O que define a 'Dívida Administrativa' mencionada no treinamento?", es: "4. ¿Qué define la 'Deuda Administrativa' mencionada en el entrenamiento?", en: "4. What defines the 'Administrative Debt' mentioned in the training?" },
+            options: { pt: ["a) Valor financeiro de faturas atrasadas.", "b) O custo invisível de produtividade perdida em tarefas manuais, planilhas e silos de dados.", "c) Imposto de software internacional.", "d) Custo de implementação do parceiro."], es: ["a) Valor financiero de facturas atrasadas.", "b) El costo invisible de productividad perdida en tareas manuales, hojas de cálculo y silos de datos.", "c) Impuesto de software internacional.", "d) Costo de implementación del socio."], en: ["a) Financial value of overdue invoices.", "b) The invisible cost of lost productivity in manual tasks, spreadsheets, and data silos.", "c) International software tax.", "d) Partner implementation cost."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "5. Qual é o critério de priorização para o suporte técnico 1:1 de Gerardo-as-a-Service?", es: "5. ¿Cuál es el criterio de priorización para el soporte técnico 1:1 de Gerardo-as-a-Service?", en: "5. What is the prioritization criteria for 1:1 technical support from Gerardo-as-a-Service?" },
+            options: { pt: ["a) Volume de usuários.", "b) Arquiteturas de alta complexidade e oportunidades estratégicas de grande porte.", "c) Demos para funcionalidades básicas.", "d) Novos parceiros sem treinamento."], es: ["a) Volumen de usuarios.", "b) Arquitecturas de alta complejidad y oportunidades estratégicas de gran tamaño.", "c) Demos para funcionalidades básicas.", "d) Nuevos socios sin entrenamiento."], en: ["a) User volume.", "b) High-complexity architectures and large-scale strategic opportunities.", "c) Demos for basic functionalities.", "d) New partners without training."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "6. O que significa a sigla IER no framework metodológico regional?", es: "6. ¿Qué significa la sigla IER en el marco metodológico regional?", en: "6. What does the acronym IER stand for in the regional methodological framework?" },
+            options: { pt: ["a) International Enterprise Roadmap.", "b) Intake, Execution, Reporting.", "c) Infrastructure, Efficiency, Revenue.", "d) Internal Engineering Review."], es: ["a) International Enterprise Roadmap.", "b) Intake, Execution, Reporting.", "c) Infrastructure, Efficiency, Revenue.", "d) Internal Engineering Review."], en: ["a) International Enterprise Roadmap.", "b) Intake, Execution, Reporting.", "c) Infrastructure, Efficiency, Revenue.", "d) Internal Engineering Review."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "7. Qual é a função primordial da iniciativa CLICK UP FOCO?", es: "7. ¿Cuál es la función primordial de la iniciativa CLICK UP FOCO?", en: "7. What is the primary function of the CLICK UP FOCO initiative?" },
+            options: { pt: ["a) Organizar eventos.", "b) Realizar auditorias técnicas de saúde para identificar expansões e normalização de licenças.", "c) Criar identidades visuais.", "d) Traduzir manuais."], es: ["a) Organizar eventos.", "b) Realizar auditorías técnicas de salud para identificar expansiones y normalización de licencias.", "c) Crear identidades visuales.", "d) Traducir manuales."], en: ["a) Organize events.", "b) Conduct technical health audits to identify expansions and license normalization.", "c) Create visual identities.", "d) Translate manuals."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "8. O que caracteriza um 'CIRCUITO' na metodologia de engajamento de mercado?", es: "8. ¿Qué caracteriza a un 'CIRCUITO' en la metodología de participación de mercado?", en: "8. What characterizes a 'CIRCUIT' in the market engagement methodology?" },
+            options: { pt: ["a) Erro técnico.", "b) Uma sequência planejada de intervenções técnicas on-site em contas estratégicas.", "c) Transferência de fundos.", "d) Treinamento básico."], es: ["a) Error técnico.", "b) Una secuencia planificada de intervenciones técnicas presenciales en cuentas estratégicas.", "c) Transferencia de fondos.", "d) Entrenamiento básico."], en: ["a) Technical error.", "b) A planned sequence of on-site technical interventions in strategic accounts.", "c) Fund transfers.", "d) Basic training."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "9. Qual é o objetivo central de uma sessão CLICK UP ACCELERATE?", es: "9. ¿Cuál es el objetivo central de una sesión CLICK UP ACCELERATE?", en: "9. What is the core objective of a CLICK UP ACCELERATE session?" },
+            options: { pt: ["a) Apresentar o catálogo.", "b) Treinamento de navegação.", "c) Construir um protótipo funcional em tempo real para garantir a seleção técnica.", "d) Reunião de encerramento."], es: ["a) Presentar el catálogo.", "b) Entrenamiento de navegación.", "c) Construir un prototipo funcional en tiempo real para garantizar la selección técnica.", "d) Reunión de cierre."], en: ["a) Present the catalog.", "b) Navigation training.", "c) Build a functional prototype in real-time to secure technical selection.", "d) Closing meeting."] },
+            correct: "c"
+        },
+        {
+            q: { pt: "10. O que define o pilar RUMBO dentro do framework estratégico?", es: "10. ¿Qué define el pilar RUMBO dentro del marco estratégico?", en: "10. What defines the RUMBO pillar within the strategic framework?" },
+            options: { pt: ["a) Busca por novos logotipos.", "b) A arquitetura de roadmaps técnicos de longo prazo para garantir retenção e escala.", "c) Suporte emergencial.", "d) Coordenação logística."], es: ["a) Búsqueda de nuevos logotipos.", "b) La arquitectura de roadmaps técnicos a largo plazo para garantizar retención y escala.", "c) Soporte de emergencia.", "d) Coordinación logística."], en: ["a) Search for new logos.", "b) The architecture of long-term technical roadmaps to ensure retention and scale.", "c) Emergency support.", "d) Logistics coordination."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "11. Qual o benefício estratégico de posicionar roadmaps de 24 meses para o cliente?", es: "11. ¿Cuál es el beneficio estratégico de posicionar roadmaps de 24 meses para el cliente?", en: "11. What is the strategic benefit of positioning 24-month roadmaps for the client?" },
+            options: { pt: ["a) Reduzir automações.", "b) Estabelecer uma fundação sólida para a futura adoção segura de IA.", "c) Evitar o suporte global.", "d) Limitar atualizações."], es: ["a) Reducir automatizaciones.", "b) Establecer una base sólida para la futura adopción segura de IA.", "c) Evitar el soporte global.", "d) Limitar actualizaciones."], en: ["a) Reduce automations.", "b) Establish a solid foundation for future safe AI adoption.", "c) Avoid global support.", "d) Limit updates."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "12. Quem é o Partner Technical Architect (PTA)?", es: "12. ¿Quién es el Partner Technical Architect (PTA)?", en: "12. Who is the Partner Technical Architect (PTA)?" },
+            options: { pt: ["a) Executivo de vendas.", "b) Suporte global.", "c) O líder técnico certificado do parceiro que atua como autoridade técnica da firma.", "d) Gerente de projetos do cliente."], es: ["a) Ejecutivo de ventas.", "b) Soporte global.", "c) El líder técnico certificado del socio que actúa como autoridad técnica de la firma.", "d) Gerente de proyectos del cliente."], en: ["a) Sales executive.", "b) Global support.", "c) The certified technical leader of the partner who acts as the firm's technical authority.", "d) Client project manager."] },
+            correct: "c"
+        },
+        {
+            q: { pt: "13. Qual é o SLA de agilidade técnica obrigatório para os parceiros em relação à força de vendas?", es: "13. ¿Cuál es el SLA de agilidad técnica obligatorio para los socios en relación con la fuerza de ventas?", en: "13. What is the mandatory technical agility SLA for partners regarding the sales force?" },
+            options: { pt: ["a) 24 horas.", "b) 48 horas.", "c) 72 horas.", "d) 5 dias úteis."], es: ["a) 24 horas.", "b) 48 horas.", "c) 72 horas.", "d) 5 días hábiles."], en: ["a) 24 hours.", "b) 48 hours.", "c) 72 hours.", "d) 5 business days."] },
+            correct: "c"
+        },
+        {
+            q: { pt: "14. De quem é a responsabilidade pela execução comercial final na iniciativa FOCO?", es: "14. ¿De quién es la responsabilidad por la ejecución comercial final en la iniciativa FOCO?", en: "14. Who is responsible for the final commercial execution in the FOCO initiative?" },
+            options: { pt: ["a) Engenharia regional.", "b) PTA.", "c) Da Principal Channel Account Executive (Principal CAE).", "d) Suporte nível 1."], es: ["a) Ingeniería regional.", "b) PTA.", "c) De la Principal Channel Account Executive (Principal CAE).", "d) Soporte nivel 1."], en: ["a) Regional engineering.", "b) PTA.", "c) The Principal Channel Account Executive (Principal CAE).", "d) Tier 1 support."] },
+            correct: "c"
+        },
+        {
+            q: { pt: "15. O que representa a técnica TED-W utilizada no Módulo de Entrada (Intake)?", es: "15. ¿Qué representa la técnica TED-W utilizada en el Módulo de Entrada (Intake)?", en: "15. What does the TED-W technique represent in the Intake Module?" },
+            options: { pt: ["a) Integração de dados.", "b) Metodologia de perguntas baseada em 'Tell, Explain, Describe, Walk me through'.", "c) Categorização de tickets.", "d) Framework de eventos."], es: ["a) Integración de datos.", "b) Metodología de preguntas basada en 'Tell, Explain, Describe, Walk me through'.", "c) Categorización de tickets.", "d) Framework de eventos."], en: ["a) Data integration.", "b) Questioning methodology based on 'Tell, Explain, Describe, Walk me through'.", "c) Ticket categorization.", "d) Event framework."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "16. O que é o 'Mapa do Caos' no Módulo de Mapeamento de Fricção?", es: "16. ¿Qué es el 'Mapa del Caos' en el Módulo de Mapeo de Fricción?", en: "16. What is the 'Chaos Map' in the Friction Mapping Module?" },
+            options: { pt: ["a) Mapa geográfico.", "b) O entregável obrigatório que representa visualmente o estado atual (AS-IS) do cliente.", "c) Lista de erros.", "d) Plano fiscal."], es: ["a) Mapa geográfico.", "b) El entregable obligatorio que representa visualmente el estado actual (AS-IS) del cliente.", "c) Lista de errores.", "d) Plan fiscal."], en: ["a) Geographic map.", "b) The mandatory deliverable that visually represents the client's current state (AS-IS).", "c) Error list.", "d) Fiscal plan."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "17. O que significa o conceito 'Mãos no Teclado' (Hands-on-Keys) no Módulo de Execução?", es: "17. ¿Qué significa el concepto 'Manos en el Teclado' (Hands-on-Keys) en el Módulo de Ejecución?", en: "17. What does the 'Hands-on-Keys' concept mean in the Execution Module?" },
+            options: { pt: ["a) SE constrói sozinho.", "b) O parceiro lidera a construção da solução técnica enquanto o SE atua como validador.", "c) Cliente configura sozinho.", "d) Acesso remoto exclusivo."], es: ["a) SE construye solo.", "b) El socio lidera la construcción de la solución técnica mientras el SE actúa como validador.", "c) El cliente configura solo.", "d) Acceso remoto exclusivo."], en: ["a) SE builds alone.", "b) The partner leads the construction of the technical solution while the SE acts as a validator.", "c) Client configures alone.", "d) Exclusive remote access."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "18. Qual é a utilidade da 'Escada do Impacto' no Módulo de Reporting?", es: "18. ¿Cuál es la utilidad de la 'Escalera del Impacto' en el Módulo de Reporting?", en: "18. What is the utility of the 'Impact Ladder' in the Reporting Module?" },
+            options: { pt: ["a) Listar funções técnicas.", "b) Conectar fatos técnicos a consequências de processo e impactos financeiros reais.", "c) Definir hierarquias.", "d) Medir progresso."], es: ["a) Listar funciones técnicas.", "b) Conectar hechos técnicos con consecuencias de procesos e impactos financieros reales.", "c) Definir jerarquías.", "d) Medir progreso."], en: ["a) List technical functions.", "b) Connect technical facts to process consequences and real financial impacts.", "c) Define hierarchies.", "d) Measure progress."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "19. O que o 'Planejador de Capacidade' demonstra ao tomador de decisão (CFO)?", es: "19. ¿Qué demuestra el 'Planificador de Capacidad' al tomador de decisiones (CFO)?", en: "19. What does the 'Capacity Planner' demonstrate to the decision-maker (CFO)?" },
+            options: { pt: ["a) Menor preço nominal.", "b) Necessidade de contratação.", "c) Que a ferramenta recupera produtividade, permitindo crescer sem aumentar o headcount.", "d) Processos otimizados."], es: ["a) Menor precio nominal.", "b) Necesidad de contratación.", "c) Que la herramienta recupera productividad, permitiendo crecer sin aumentar la plantilla.", "d) Procesos optimizados."], en: ["a) Lowest nominal price.", "b) Hiring need.", "c) That the tool recovers productivity, allowing growth without increasing headcount.", "d) Optimized processes."] },
+            correct: "c"
+        },
+        {
+            q: { pt: "20. Qual é o mandato sobre a participação de parceiros nos negócios da região?", es: "20. ¿Cuál es el mandato sobre la participación de los socios en los negocios de la región?", en: "20. What is the mandate regarding partner participation in regional deals?" },
+            options: { pt: ["a) Apenas alta complexidade.", "b) Opcional.", "c) 100% dos negócios na região devem ter a participação de um parceiro.", "d) Apenas na renovação."], es: ["a) Solo alta complejidad.", "b) Opcional.", "c) El 100% de los negocios en la región deben contar con la participación de un socio.", "d) Solo en la renovación."], en: ["a) Only high complexity.", "b) Optional.", "c) 100% of the deals in the region must have partner participation.", "d) Only at renewal."] },
+            correct: "c"
+        },
+        {
+            q: { pt: "21. Qual é o objetivo do suporte técnico via 'Architectural Overlay'?", es: "21. ¿Cuál es el objetivo del soporte técnico vía 'Architectural Overlay'?", en: "21. What is the objective of technical support via 'Architectural Overlay'?" },
+            options: { pt: ["a) Executar demos.", "b) Garantir integridade e chancelar arquiteturas, mantendo a autonomia do parceiro.", "c) Soluções rápidas.", "d) Reduzir AEs."], es: ["a) Ejecutar demos.", "b) Garantizar integridad y avalar arquitecturas, manteniendo la autonomía del socio.", "c) Soluciones rápidas.", "d) Reducir AEs."], en: ["a) Execute demos.", "b) Ensure integrity and endorse architectures, maintaining partner autonomy.", "c) Quick solutions.", "d) Reduce AEs."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "22. O que é a 'Biblioteca de Soluções' (Arquétipos)?", es: "22. ¿Qué es la 'Biblioteca de Soluciones' (Arquetipos)?", en: "22. What is the 'Solutions Library' (Archetypes)?" },
+            options: { pt: ["a) Repositório de contratos.", "b) Uma galeria de arquiteturas de referência validadas para PMO, Marketing e GRC.", "c) Sistema de chat.", "d) Diretório de funcionários."], es: ["a) Repositorio de contratos.", "b) Una galería de arquitecturas de referencia validadas para PMO, Marketing y GRC.", "c) Sistema de chat.", "d) Directorio de empleados."], en: ["a) Contract repository.", "b) A gallery of validated reference architectures for PMO, Marketing, and GRC.", "c) Chat system.", "d) Employee directory."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "23. Por que o IER é considerado o requisito para o apoio técnico de elite?", es: "23. ¿Por qué el IER se considera el requisito para el apoyo técnico de élite?", en: "23. Why is the IER considered the requirement for elite technical support?" },
+            options: { pt: ["a) Contém dados financeiros.", "b) Porque valida a dor e a maturidade técnica antes da intervenção da ClickUp.", "c) Requisito de RH.", "d) Libera descontos."], es: ["a) Contiene datos financieros.", "b) Porque valida el dolor y la madurez técnica antes de la intervención de ClickUp.", "c) Requisito de RRHH.", "d) Libera descuentos."], en: ["a) Contains financial data.", "b) Because it validates the pain and technical maturity before ClickUp's intervention.", "c) HR requirement.", "d) Unlocks discounts."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "24. O que define um 'Regional Strategic Reference Case' (RSRC)?", es: "24. ¿Qué define un 'Regional Strategic Reference Case' (RSRC)?", en: "24. What defines a 'Regional Strategic Reference Case' (RSRC)?" },
+            options: { pt: ["a) Prospecção em massa.", "b) Uma implantação de alta complexidade validada que serve como prova de ROI regional.", "c) Manual AE.", "d) Plano de escritórios."], es: ["a) Prospección masiva.", "b) Una implementación de alta complejidad validada que sirve como prueba de ROI regional.", "c) Manual AE.", "d) Plan de oficinas."], en: ["a) Mass prospecting.", "b) A validated high-complexity implementation that serves as regional ROI proof.", "c) AE manual.", "d) Office plan."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "25. Qual é o papel da engenharia de soluções (Gerardo-as-a-Service) em contas de grande porte?", es: "25. ¿Cuál es el papel de la ingeniería de soluciones (Gerardo-as-a-Service) en cuentas de gran tamaño?", en: "25. What is the role of solutions engineering (Gerardo-as-a-Service) in large accounts?" },
+            options: { pt: ["a) Tarefas operacionais.", "b) Atuar como autoridade de validação técnica e chancelar a arquitetura da solução.", "c) Agendar reuniões.", "d) Treinamento básico."], es: ["a) Tareas operacionales.", "b) Actuar como autoridad de validación técnica y avalar la arquitectura de la solución.", "c) Programar reuniones.", "d) Entrenamiento básico."], en: ["a) Operational tasks.", "b) Act as the technical validation authority and endorse the solution's architecture.", "c) Schedule meetings.", "d) Basic training."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "26. Como a estratégia IMPULSO aborda a adoção de Inteligência Artificial?", es: "26. ¿Cómo aborda la estrategia IMPULSO la adopción de Inteligencia Artificial?", en: "26. How does the IMPULSO strategy address the adoption of Artificial Intelligence?" },
+            options: { pt: ["a) Venda imediata.", "b) Priorizando a estrutura e a base de dados antes de acelerar com inovação de IA.", "c) Desencorajando IA.", "d) Robôs de atendimento."], es: ["a) Venta inmediata.", "b) Priorizando la estructura y la base de datos antes de acelerar con innovación de IA.", "c) Desalentando la IA.", "d) Robots de atención."], en: ["a) Immediate sale.", "b) Prioritizing structure and the database before accelerating with AI innovation.", "c) Discouraging AI.", "d) Service robots."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "27. O que deve ser priorizado enquanto a Biblioteca de Soluções regional está em desenvolvimento?", es: "27. ¿Qué se debe priorizar mientras la Biblioteca de Soluciones regional está en desarrollo?", en: "27. What should be prioritized while the regional Solutions Library is in development?" },
+            options: { pt: ["a) Aguardar blueprints.", "b) Utilizar o Partner Portal e a documentação técnica oficial da ClickUp.", "c) Processos customizados.", "d) Vendas sem serviços."], es: ["a) Esperar blueprints.", "b) Utilizar el Partner Portal y la documentación técnica oficial de ClickUp.", "c) Procesos personalizados.", "d) Ventas sin servicios."], en: ["a) Wait for blueprints.", "b) Use the Partner Portal and ClickUp's official technical documentation.", "c) Custom processes.", "d) Sales without services."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "28. Qual é o foco das 'Sessões de Mapeamento IER' no Q1?", es: "28. ¿Cuál es el enfoque de las 'Sesiones de Mapeo IER' en el Q1?", en: "28. What is the focus of the 'IER Mapping Sessions' in Q1?" },
+            options: { pt: ["a) Treinar design.", "b) Qualificar o pipeline de expansão e identificar evidências de dor em contas corporativas.", "c) Políticas de reembolso.", "d) Redes sociais."], es: ["a) Entrenar diseño.", "b) Calificar el pipeline de expansión e identificar evidencias de dolor en cuentas corporativas.", "c) Políticas de reembolso.", "d) Redes sociales."], en: ["a) Train design.", "b) Qualify the expansion pipeline and identify evidence of pain in corporate accounts.", "c) Reimbursement policies.", "d) Social networks."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "29. O que representa o 'Sourcing ARR' na visão estratégica da região?", es: "29. ¿Qué representa el 'Sourcing ARR' en la visión estratégica de la región?", en: "29. What does 'Sourcing ARR' represent in the region's strategic vision?" },
+            options: { pt: ["a) Publicidade externa.", "b) Receita originada e liderada pelos parceiros para o ecossistema.", "c) Custo de servidores.", "d) Influenciadores."], es: ["a) Publicidad externa.", "b) Ingresos originados y liderados por los socios para el ecosistema.", "c) Costo de servidores.", "d) Influenciadores."], en: ["a) External advertising.", "b) Revenue originated and led by partners for the ecosystem.", "c) Server costs.", "d) Influencers."] },
+            correct: "b"
+        },
+        {
+            q: { pt: "30. De qual país é o Líder Técnico Gerardo Díaz?", es: "30. ¿De qué país es el Líder Técnico Gerardo Díaz?", en: "30. What country is the Technical Leader Gerardo Díaz from?" },
+            options: { pt: ["a) Costa Rica", "b) Porto Rico", "c) Dominica", "d) República Dominicana"], es: ["a) Costa Rica", "b) Puerto Rico", "c) Dominica", "d) República Dominicana"], en: ["a) Costa Rica", "b) Puerto Rico", "c) Dominica", "d) Dominican Republic"] },
+            correct: "b"
+        }
+    ];
+
+    function updateUILanguage() {
+        selectedLang = document.getElementById('user-lang').value;
+        const langData = uiTranslations[selectedLang];
+        document.getElementById('ui-title').innerText = langData.title;
+        document.getElementById('user-name').placeholder = langData.name;
+        document.getElementById('ui-btn-start').innerText = langData.start;
+    }
+
+    async function checkAccess() {
+        uName = document.getElementById('user-name').value;
+        uEmail = document.getElementById('user-email').value;
+        if(!uName || !uEmail) return alert("Please fill all fields / Por favor preencha todos os campos");
+
+        document.getElementById('error-msg').innerText = uiTranslations[selectedLang].loading;
+
+        try {
+            const response = await fetch(`${SCRIPT_URL}?email=${uEmail}`);
+            const result = await response.text();
+            if (result === "ALREADY_EXISTS") {
+                document.getElementById('error-msg').innerText = uiTranslations[selectedLang].error;
+            } else {
+                startQuiz();
+            }
+        } catch (e) { startQuiz(); } // Failsafe fallback
+    }
+
+    function startQuiz() {
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+        document.getElementById('ui-step-text').innerText = uiTranslations[selectedLang].step;
+        document.getElementById('ui-btn-next').innerText = uiTranslations[selectedLang].next;
+        renderQuestion();
+    }
+
+    function renderQuestion() {
+        const item = questions[currentStep];
+        document.getElementById('current-idx').innerText = currentStep + 1;
+        document.getElementById('question-text').innerText = item.q[selectedLang];
+        let html = '';
+        item.options[selectedLang].forEach(opt => {
+            const val = opt.substring(0,1).toLowerCase(); // extracts 'a', 'b', 'c', or 'd'
+            html += `<label><input type="radio" name="ans" value="${val}"> ${opt}</label>`;
+        });
+        document.getElementById('options-list').innerHTML = html;
+    }
+
+    function handleNext() {
+        const sel = document.querySelector('input[name="ans"]:checked');
+        if(!sel) return;
+        if(sel.value === questions[currentStep].correct) score++;
+        currentStep++;
+        if(currentStep < questions.length) renderQuestion();
+        else finish();
+    }
+
+    function finish() {
+        const percent = (score / questions.length) * 100;
+        const status = percent >= 90 ? "PASS" : "FAIL";
+        
+        fetch(SCRIPT_URL, {
+            method: 'POST',
+            body: JSON.stringify({ name: uName, email: uEmail, lang: selectedLang, score: score, status: status })
+        });
+
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('ui-score-label').innerText = uiTranslations[selectedLang].scoreLabel;
+        document.getElementById('score-display').innerText = `${score}/${questions.length}`;
+        document.getElementById('ui-status-text').innerText = status === "PASS" ? uiTranslations[selectedLang].pass : uiTranslations[selectedLang].fail;
+    }
+
+    updateUILanguage(); // Initialize labels on load
+</script>
+</body>
+</html>
